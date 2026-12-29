@@ -1,4 +1,3 @@
-Build · YML
 name: Gerar APK
 on: [push, workflow_dispatch]
 jobs:
@@ -52,7 +51,7 @@ jobs:
           EOF
           cat > app/src/main/java/com/manga/tradutor/MainActivity.java <<'EOF'
           package com.manga.tradutor;
- 
+
           import android.app.Activity;
           import android.content.*;
           import android.graphics.*;
@@ -72,12 +71,12 @@ jobs:
           import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
           import java.io.*;
           import java.util.*;
- 
+
           public class MainActivity extends Activity {
               Spinner lang; TextView status; ImageView view; Button pick; TextRecognizer ocr; Translator tr;
               final String[] codes = {TranslateLanguage.JAPANESE, TranslateLanguage.ENGLISH,
                   TranslateLanguage.KOREAN, TranslateLanguage.CHINESE};
- 
+
               public void onCreate(Bundle b) {
                   super.onCreate(b);
                   LinearLayout root = new LinearLayout(this);
@@ -96,7 +95,7 @@ jobs:
                   pick.setOnClickListener(v -> startActivityForResult(
                       new Intent(Intent.ACTION_GET_CONTENT).setType("application/pdf"), 1));
               }
- 
+
               protected void onActivityResult(int req, int res, Intent data) {
                   if (res != RESULT_OK || data == null) return;
                   Uri uri = data.getData();
@@ -109,11 +108,11 @@ jobs:
                       runOnUiThread(() -> { pick.setEnabled(true); lang.setEnabled(true); });
                   }).start();
               }
- 
+
               void say(String s) { runOnUiThread(() -> status.setText(s)); }
- 
+
               void show(Bitmap bm) { runOnUiThread(() -> view.setImageBitmap(bm)); }
- 
+
               void translatePdf(Uri uri, int i) throws Exception {
                   ocr = TextRecognition.getClient(
                       i == 0 ? new JapaneseTextRecognizerOptions.Builder().build()
@@ -124,7 +123,7 @@ jobs:
                       .setSourceLanguage(codes[i]).setTargetLanguage(TranslateLanguage.PORTUGUESE).build());
                   say("Preparando o tradutor (a primeira vez precisa de internet)...");
                   Tasks.await(tr.downloadModelIfNeeded());
- 
+
                   ContentValues v = new ContentValues();
                   String name = "manga_pt_" + System.currentTimeMillis() + ".pdf";
                   v.put(MediaStore.Downloads.DISPLAY_NAME, name);
@@ -167,7 +166,7 @@ jobs:
                   say("Pronto! Salvo em Downloads/" + name
                       + (failed > 0 ? " (" + failed + " páginas falharam e ficaram originais)" : ""));
               }
- 
+
               Bitmap process(Bitmap src, int i) throws Exception {
                   Bitmap bm = src.copy(Bitmap.Config.ARGB_8888, true);
                   Text text = Tasks.await(ocr.process(InputImage.fromBitmap(src, 0)));
@@ -187,8 +186,8 @@ jobs:
                           groups.add(g);
                       }
                   if (groups.isEmpty()) return src;
- 
- 
+
+
                   Canvas canvas = new Canvas(bm);
                   List<Rect> areas = new ArrayList<>();
                   List<String> texts = new ArrayList<>();
@@ -233,14 +232,14 @@ jobs:
                   return bm;
               }
               static int side(Rect r) { return Math.min(r.width(), r.height()); }
- 
+
               static boolean near(Rect a, Rect b) {
                   int gap = (int) (Math.min(side(a), side(b)) * 0.9f);
                   Rect x = new Rect(a);
                   x.inset(-gap, -gap);
                   return Rect.intersects(x, b);
               }
- 
+
               // cor do fundo = mediana (por brilho) das bordas da caixa
               static int background(Bitmap b, Rect r) {
                   List<Integer> p = new ArrayList<>();
@@ -255,9 +254,9 @@ jobs:
                   p.sort(Comparator.comparing(c -> Color.luminance(c)));
                   return p.get(p.size() / 2);
               }
- 
+
               static int clamp(int v, int size) { return Math.max(0, Math.min(v, size - 1)); }
- 
+
               static void write(Canvas c, String s, Rect a, int bg) {
                   // texto vertical vira horizontal, então alarga a área
                   int w = Math.max(a.width(), (int) Math.min(a.height() * 0.8f, a.width() * 1.8f));
@@ -282,7 +281,7 @@ jobs:
                   t.draw(c);
                   c.restore();
               }
- 
+
               // grava o PDF página por página, sem acumular tudo na memória
               static class PdfOut {
                   final OutputStream os;
@@ -290,18 +289,18 @@ jobs:
                   final TreeMap<Integer, Long> offsets = new TreeMap<>();
                   final StringBuilder kids = new StringBuilder();
                   int count = 0;
- 
+
                   PdfOut(OutputStream o) throws IOException { os = o; text("%PDF-1.4\n"); }
- 
+
                   void bytes(byte[] b) throws IOException { os.write(b); pos += b.length; }
- 
+
                   void text(String s) throws IOException { bytes(s.getBytes("US-ASCII")); }
- 
+
                   void obj(int id, String body) throws IOException {
                       offsets.put(id, pos);
                       text(id + " 0 obj\n" + body + "\nendobj\n");
                   }
- 
+
                   void add(Bitmap b, int w, int h) throws IOException {
                       ByteArrayOutputStream jpg = new ByteArrayOutputStream();
                       b.compress(Bitmap.CompressFormat.JPEG, 85, jpg);
@@ -318,7 +317,7 @@ jobs:
                       bytes(jpg.toByteArray());
                       text("\nendstream\nendobj\n");
                   }
- 
+
                   void finish() throws IOException {
                       obj(1, "<</Type/Catalog/Pages 2 0 R>>");
                       obj(2, "<</Type/Pages/Count " + count + "/Kids[" + kids + "]>>");
@@ -335,4 +334,3 @@ jobs:
         with:
           name: MangaTradutor-APK
           path: app/build/outputs/apk/debug/app-debug.apk
- 
